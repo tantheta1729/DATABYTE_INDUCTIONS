@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Vision - Digit Recognizer</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f4f4f9;
+            padding-top: 50px;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+        }
+        input[type="file"] {
+            margin: 20px 0;
+        }
+        #preview {
+            max-width: 200px;
+            max-height: 200px;
+            margin: 15px auto;
+            border: 2px dashed #ccc;
+            display: none;
+        }
+        .results {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e8f5e9;
+            border-radius: 5px;
+            display: none;
+        }
+        .status {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Upload Handwritten Digit</h2>
+    <div class="status" id="ws-status">Connecting to backend...</div>
+    
+    <input type="file" id="imageInput" accept="image/png, image/jpeg">
+    <img id="preview" alt="Image preview">
+    
+    <div class="results" id="resultsBox">
+        <h3 style="margin: 0 0 10px 0;">Prediction: <span id="predLabel">-</span></h3>
+        <p style="margin: 0;">Confidence: <strong id="predConf">-</strong></p>
+    </div>
+</div>
+
+<script>
+    // 1. Establish WebSocket Connection
+    const ws = new WebSocket("ws://localhost:8000/ws");
+    
+    const statusText = document.getElementById('ws-status');
+    const imageInput = document.getElementById('imageInput');
+    const preview = document.getElementById('preview');
+    const resultsBox = document.getElementById('resultsBox');
+    const predLabel = document.getElementById('predLabel');
+    const predConf = document.getElementById('predConf');
+
+    ws.onopen = () => {
+        statusText.style.color = "green";
+        statusText.innerText = "🟢 Connected to Backend";
+    };
+
+    ws.onclose = () => {
+        statusText.style.color = "red";
+        statusText.innerText = "🔴 Disconnected from Backend";
+    };
+
+    // 2. Handle Incoming JSON Predictions
+    ws.onmessage = (event) => {
+        const response = JSON.parse(event.data);
+        
+        if (response.error) {
+            alert("Error from server: " + response.error);
+            return;
+        }
+
+        // Display results
+        predLabel.innerText = response.label;
+        predConf.innerText = (response.confidence * 100).toFixed(2) + "%";
+        resultsBox.style.display = "block";
+        
+        // Log the full JSON (including the "predictions" array) to console as required
+        console.log("Expected JSON Response:", response);
+    };
+
+    // 3. Handle File Upload and send bytes via WebSocket
+    imageInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        // Show image preview
+        const readerURL = new FileReader();
+        readerURL.onload = (e) => {
+            preview.src = e.target.result;
+            preview.style.display = "block";
+        };
+        readerURL.readAsDataURL(file);
+
+        // Convert image to raw bytes and send
+        const readerBuffer = new FileReader();
+        readerBuffer.onload = (e) => {
+            const arrayBuffer = e.target.result;
+            
+            if (ws.readyState === WebSocket.OPEN) {
+                ws.send(arrayBuffer);
+            } else {
+                alert("WebSocket is not connected!");
+            }
+        };
+        readerBuffer.readAsArrayBuffer(file);
+    });
+</script>
+
+</body>
+</html>
